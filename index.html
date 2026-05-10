@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oman BioExplorer</title>
+  <meta name="description" content="A crowdsourced biodiversity platform for Oman">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0d9488',
+            secondary: '#16a34a',
+            bgLight: '#f0fdf4'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="flex flex-col min-h-screen text-gray-800 bg-bgLight">
+
+  <!-- Navigation -->
+  <nav class="bg-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16">
+        <!-- Logo -->
+        <div class="flex-shrink-0 flex items-center">
+          <span class="text-2xl cursor-pointer font-bold text-primary flex items-center gap-2">
+            🌿 Oman BioExplorer
+          </span>
+        </div>
+        
+        <!-- Desktop Tabs -->
+        <div class="hidden sm:flex sm:space-x-8 sm:items-center">
+          <button class="nav-tab text-primary border-b-2 border-primary px-1 pt-1 font-medium text-sm transition-colors" data-target="map-section">Map</button>
+          <button class="nav-tab text-gray-500 hover:text-primary hover:border-b-2 hover:border-gray-300 px-1 pt-1 font-medium text-sm transition-colors" data-target="gallery-section">Gallery</button>
+          <span class="ml-4 text-xs font-semibold bg-gray-100 text-gray-600 py-1 px-3 rounded-full">SQU | BIOL2101</span>
+        </div>
+
+        <!-- Mobile Menu Button -->
+        <div class="flex items-center sm:hidden">
+          <button id="mobile-menu-btn" class="text-gray-500 hover:text-primary focus:outline-none">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden sm:hidden bg-white border-t">
+      <div class="pt-2 pb-3 space-y-1">
+        <button class="nav-tab block w-full text-left pl-3 pr-4 py-2 border-l-4 border-primary text-primary font-medium text-base bg-teal-50" data-target="map-section">Map</button>
+        <button class="nav-tab block w-full text-left pl-3 pr-4 py-2 border-l-4 border-transparent text-gray-500 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 font-medium text-base" data-target="gallery-section">Gallery</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-grow w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    
+    <!-- ================= MAP SECTION ================= -->
+    <section id="map-section" class="tab-content active h-full flex flex-col relative">
+      
+      <!-- Top controls -->
+      <div class="bg-white rounded-lg shadow p-4 mb-4 flex flex-col sm:flex-row justify-between items-center gap-4 z-20">
+        <div class="w-full sm:w-1/3">
+          <input type="text" id="map-search" placeholder="Search species..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none transition-shadow">
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center" id="map-filters">
+          <button class="filter-btn active bg-primary text-white px-4 py-1 rounded-full text-sm font-medium transition-colors" data-filter="all">All</button>
+          <button class="filter-btn bg-gray-200 text-gray-700 hover:bg-yellow-100 px-4 py-1 rounded-full text-sm font-medium transition-colors" data-filter="Threatened">Threatened</button>
+          <button class="filter-btn bg-gray-200 text-gray-700 hover:bg-orange-100 px-4 py-1 rounded-full text-sm font-medium transition-colors" data-filter="Endangered">Endangered</button>
+          <button class="filter-btn bg-gray-200 text-gray-700 hover:bg-red-100 px-4 py-1 rounded-full text-sm font-medium transition-colors" data-filter="Extinct">Extinct</button>
+          <button class="filter-btn bg-gray-200 text-gray-700 hover:bg-blue-100 px-4 py-1 rounded-full text-sm font-medium transition-colors" data-filter="Other">Other</button>
+        </div>
+      </div>
+
+      <!-- Map Container -->
+      <div class="relative w-full rounded-xl overflow-hidden shadow-lg border-4 border-white">
+        <div id="map"></div>
+        
+        <!-- Loading overlay -->
+        <div id="map-loader" class="absolute inset-0 bg-white/80 z-[1000] flex flex-col justify-center items-center backdrop-blur-sm">
+          <div class="loader"></div>
+          <p class="text-primary font-semibold mt-2">Loading biodiversity data...</p>
+        </div>
+      </div>
+
+      <!-- Bottom controls -->
+      <div class="mt-4 flex justify-between items-center text-gray-600 bg-white px-4 py-2 rounded-lg shadow-sm inline-block w-auto self-start">
+        <span id="species-counter" class="font-medium">🌿 0 Species Documented</span>
+      </div>
+
+      <!-- Floating Action Button -->
+      <button id="fab-add" class="fixed bottom-8 right-8 bg-primary hover:bg-primary-hover text-white w-14 h-14 rounded-full shadow-lg flex items-center justify-center text-3xl transition-transform hover:scale-110 z-50 focus:outline-none focus:ring-4 focus:ring-teal-300">
+        +
+      </button>
+
+    </section>
+
+    <!-- ================= GALLERY SECTION ================= -->
+    <section id="gallery-section" class="tab-content">
+      
+      <div class="bg-white rounded-lg shadow p-4 mb-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div class="w-full sm:w-1/3">
+          <input type="text" id="gallery-search" placeholder="Search gallery..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:outline-none transition-shadow">
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center" id="gallery-filters">
+          <button class="g-filter-btn active bg-primary text-white px-4 py-1 rounded-full text-sm font-medium" data-filter="all">All</button>
+          <button class="g-filter-btn bg-gray-200 text-gray-700 hover:bg-yellow-100 px-4 py-1 rounded-full text-sm font-medium" data-filter="Threatened">Threatened</button>
+          <button class="g-filter-btn bg-gray-200 text-gray-700 hover:bg-orange-100 px-4 py-1 rounded-full text-sm font-medium" data-filter="Endangered">Endangered</button>
+          <button class="g-filter-btn bg-gray-200 text-gray-700 hover:bg-red-100 px-4 py-1 rounded-full text-sm font-medium" data-filter="Extinct">Extinct</button>
+          <button class="g-filter-btn bg-gray-200 text-gray-700 hover:bg-blue-100 px-4 py-1 rounded-full text-sm font-medium" data-filter="Other">Other</button>
+        </div>
+      </div>
+
+      <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Cards injected via JS -->
+      </div>
+      
+      <div id="gallery-empty" class="hidden text-center py-12 text-gray-500">
+        <p class="text-xl">No species found matching your criteria.</p>
+      </div>
+
+    </section>
+
+
+
+  </main>
+
+  <!-- ================= ADD SPECIES MODAL ================= -->
+  <div id="add-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm transition-opacity">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4 transform transition-all">
+      <div class="sticky top-0 bg-white px-6 py-4 border-b flex justify-between items-center z-10">
+        <h2 class="text-2xl font-bold text-primary">Add New Species</h2>
+        <button id="close-modal" class="text-gray-400 hover:text-gray-600 focus:outline-none">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      
+      <form id="add-form" class="p-6 space-y-6">
+        
+        <!-- Photo Upload -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Photo</label>
+          <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-primary transition-colors bg-gray-50 relative">
+            <div class="space-y-1 text-center" id="upload-placeholder">
+              <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="flex text-sm text-gray-600 justify-center">
+                <label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-primary hover:text-primary-hover focus-within:outline-none">
+                  <span>Upload a file</span>
+                  <input id="file-upload" name="file-upload" type="file" accept="image/*" class="sr-only" required>
+                </label>
+              </div>
+              <p class="text-xs text-gray-500">PNG, JPG, GIF up to 5MB</p>
+            </div>
+            <img id="image-preview" class="hidden max-h-48 rounded-lg mx-auto object-contain" src="" alt="Preview">
+          </div>
+        </div>
+
+        <!-- Basic Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Common Name *</label>
+            <input type="text" id="common-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Scientific Name *</label>
+            <input type="text" id="scientific-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary italic">
+          </div>
+        </div>
+
+        <!-- Taxonomy -->
+        <div class="bg-teal-50 p-4 rounded-lg space-y-4 border border-teal-100">
+          <h3 class="font-semibold text-teal-800 text-sm uppercase tracking-wide">Classification</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Conservation Status *</label>
+              <select id="conservation-status" required class="mt-1 block w-full px-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                <option value="Threatened">Threatened</option>
+                <option value="Endangered">Endangered</option>
+                <option value="Extinct">Extinct</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Domain *</label>
+              <input type="text" id="domain" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Kingdom *</label>
+              <input type="text" id="kingdom" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Phylum *</label>
+              <input type="text" id="phylum" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Class *</label>
+              <input type="text" id="class-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Order *</label>
+              <input type="text" id="order-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Family *</label>
+              <input type="text" id="family" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Genus *</label>
+              <input type="text" id="genus" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Species *</label>
+              <input type="text" id="species" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+            </div>
+          </div>
+        </div>
+
+        <!-- Location & Details -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Habitat *</label>
+            <select id="habitat" required class="mt-1 block w-full px-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+              <option value="">Select Habitat...</option>
+              <option value="Desert">Desert</option>
+              <option value="Mountain">Mountain</option>
+              <option value="Wadi">Wadi</option>
+              <option value="Coastal">Coastal</option>
+              <option value="Forest">Forest</option>
+              <option value="Urban">Urban</option>
+              <option value="Wetland">Wetland</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Location Name (Oman) *</label>
+            <input type="text" id="location-name" placeholder="e.g., Wadi Shab, Jebel Akhdar" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Coordinates *</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="coordinates" placeholder="Lat, Lng" readonly class="block w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md shadow-sm focus:outline-none cursor-not-allowed">
+            <button type="button" id="btn-pick-map" class="whitespace-nowrap bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-md shadow text-sm font-medium transition-colors flex items-center gap-1">
+              📍 Pick on Map
+            </button>
+            <button type="button" id="btn-gps" class="whitespace-nowrap bg-secondary hover:bg-green-600 text-white px-4 py-2 rounded-md shadow text-sm font-medium transition-colors flex items-center gap-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+              Use GPS
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Added By</label>
+          <input type="text" id="added-by" placeholder="Your Name" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+
+        <!-- Submit actions -->
+        <div class="pt-4 border-t flex justify-end gap-3">
+          <button type="button" id="btn-cancel" class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none">
+            Cancel
+          </button>
+          <button type="submit" id="btn-submit" class="flex items-center justify-center gap-2 px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            <span>Save Species</span>
+            <div id="submit-spinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Map Picking Overlay -->
+  <div id="map-pick-overlay" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-[200] hidden">
+    <div class="bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 animate-pulse">
+      <span class="text-2xl">📍</span>
+      <span class="font-medium">Click anywhere on the map to set location</span>
+      <button id="btn-cancel-pick" class="ml-2 bg-white text-gray-900 px-3 py-1 rounded-full text-sm font-bold hover:bg-gray-200">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ================= DETAILS MODAL ================= -->
+  <div id="details-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-gray-900 bg-opacity-75 backdrop-blur-sm transition-opacity p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[95vh] overflow-hidden flex flex-col m-4 transform transition-all">
+      <div class="relative w-full h-64 sm:h-80 bg-black flex-shrink-0">
+        <img id="detail-img" src="" alt="Species" class="w-full h-full object-contain">
+        <button id="close-details" class="absolute top-4 right-4 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 backdrop-blur-md transition-colors focus:outline-none">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 id="detail-common" class="text-3xl font-bold text-gray-900">Common Name</h2>
+            <p id="detail-scientific" class="text-xl italic text-gray-500 mt-1">Scientific Name</p>
+          </div>
+          <span id="detail-category" class="px-3 py-1 rounded-full text-sm font-bold shadow-sm">Category</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+            <h3 class="text-lg font-bold text-primary mb-3 flex items-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+              Classification
+            </h3>
+            <table class="w-full text-sm">
+              <tbody class="divide-y divide-gray-200">
+                <tr><td class="py-2 text-gray-500 font-medium w-1/3">Domain</td><td class="py-2 font-semibold" id="d-domain"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Kingdom</td><td class="py-2 font-semibold" id="d-kingdom"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Phylum</td><td class="py-2 font-semibold" id="d-phylum"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Class</td><td class="py-2 font-semibold" id="d-class"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Order</td><td class="py-2 font-semibold" id="d-order"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Family</td><td class="py-2 font-semibold" id="d-family"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Genus</td><td class="py-2 font-semibold" id="d-genus"></td></tr>
+                <tr><td class="py-2 text-gray-500 font-medium">Species</td><td class="py-2 font-semibold" id="d-species"></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="space-y-6">
+            <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+              <h3 class="text-lg font-bold text-primary mb-3 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                Location Info
+              </h3>
+              <p class="mb-2"><span class="text-gray-500 font-medium">Habitat:</span> <span id="detail-habitat" class="font-semibold text-gray-800"></span></p>
+              <p><span class="text-gray-500 font-medium">Found in:</span> <span id="detail-location" class="font-semibold text-gray-800"></span></p>
+            </div>
+            
+            <div class="bg-teal-50 rounded-xl p-5 border border-teal-100 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-white font-bold text-xl">
+                <span id="detail-avatar">U</span>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500">Added by</p>
+                <p id="detail-author" class="font-bold text-gray-900"></p>
+                <p id="detail-date" class="text-xs text-gray-500 mt-1"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-2xl transition-all duration-300 opacity-0 translate-y-10 z-[200] pointer-events-none flex items-center gap-2">
+    <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+    <span id="toast-message">Success!</span>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t py-8 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+      <h3 class="text-lg font-bold text-primary mb-2">🌿 Oman BioExplorer</h3>
+      <p class="text-gray-500 text-sm mb-4">Documenting Oman's Biodiversity, One Species at a Time</p>
+      <div class="flex justify-center gap-4 text-sm font-medium text-gray-600 mb-6">
+        <span>BIOL 2101</span>
+        <span>•</span>
+        <span>Sultan Qaboos University</span>
+      </div>
+      <div class="flex justify-center gap-3 text-primary text-sm font-bold">
+        <span>#Bio_got_talent</span>
+        <span>#science</span>
+        <span>#SQU</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- App Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
